@@ -1,0 +1,236 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── ENUMS ──────────────────────────────────────────────
+
+enum Role {
+  ADMIN
+  RECEPCION
+  CONTABILIDAD
+}
+
+enum SpaceType {
+  OFFICE
+  FLEX
+  SUM
+}
+
+enum SpaceStatus {
+  ACTIVE
+  MAINTENANCE
+}
+
+enum CoworkerStatus {
+  ACTIVO
+  INACTIVO
+  MOROSO
+}
+
+enum ContractStatus {
+  ACTIVO
+  FINALIZADO
+  CANCELADO
+}
+
+enum BookingStatus {
+  CONFIRMADA
+  SENADA
+  CANCELADA
+}
+
+enum LeadStatus {
+  NUEVO
+  SEGUIMIENTO
+  ESPERA
+  GANADO
+  PERDIDO
+}
+
+enum MovementType {
+  IN
+  OUT
+}
+
+// ─── MODELS ─────────────────────────────────────────────
+
+model User {
+  id           String     @id @default(cuid())
+  name         String
+  email        String     @unique
+  passwordHash String
+  role         Role       @default(RECEPCION)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  auditLogs    AuditLog[]
+
+  @@map("users")
+}
+
+model Space {
+  id        String      @id @default(cuid())
+  name      String
+  type      SpaceType
+  capacity  Int         @default(1)
+  status    SpaceStatus @default(ACTIVE)
+  price     Float?
+  notes     String?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  contracts Contract[]
+  bookings  Booking[]
+  checkIns  CheckIn[]
+
+  @@map("spaces")
+}
+
+model Coworker {
+  id        String         @id @default(cuid())
+  name      String
+  email     String         @unique
+  phone     String?
+  company   String?
+  notes     String?
+  status    CoworkerStatus @default(ACTIVO)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  contracts Contract[]
+  bookings  Booking[]
+  checkIns  CheckIn[]
+
+  @@map("coworkers")
+}
+
+model Contract {
+  id         String         @id @default(cuid())
+  spaceId    String
+  coworkerId String
+  startDate  DateTime
+  endDate    DateTime?
+  monthlyAmount Float
+  status     ContractStatus @default(ACTIVO)
+  notes      String?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  space    Space    @relation(fields: [spaceId], references: [id])
+  coworker Coworker @relation(fields: [coworkerId], references: [id])
+
+  @@map("contracts")
+}
+
+model Booking {
+  id            String        @id @default(cuid())
+  spaceId       String
+  coworkerId    String
+  startDateTime DateTime
+  endDateTime   DateTime
+  status        BookingStatus @default(CONFIRMADA)
+  notes         String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  space    Space    @relation(fields: [spaceId], references: [id])
+  coworker Coworker @relation(fields: [coworkerId], references: [id])
+
+  @@map("bookings")
+}
+
+model CheckIn {
+  id         String    @id @default(cuid())
+  spaceId    String
+  coworkerId String
+  checkInAt  DateTime  @default(now())
+  checkOutAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  space    Space    @relation(fields: [spaceId], references: [id])
+  coworker Coworker @relation(fields: [coworkerId], references: [id])
+
+  @@map("check_ins")
+}
+
+model Lead {
+  id              String     @id @default(cuid())
+  name            String
+  email           String?
+  phone           String?
+  company         String?
+  desiredType     SpaceType
+  desiredCapacity Int?
+  notes           String?
+  status          LeadStatus @default(NUEVO)
+  nextFollowUpAt  DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  @@map("leads")
+}
+
+model Supplier {
+  id        String              @id @default(cuid())
+  name      String
+  contact   String?
+  phone     String?
+  email     String?
+  notes     String?
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+  movements InventoryMovement[]
+
+  @@map("suppliers")
+}
+
+model Item {
+  id           String              @id @default(cuid())
+  name         String
+  unit         String              @default("unidad")
+  stockMinimo  Int                 @default(0)
+  notes        String?
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  movements    InventoryMovement[]
+
+  @@map("items")
+}
+
+model InventoryMovement {
+  id             String       @id @default(cuid())
+  itemId         String
+  type           MovementType
+  quantity       Int
+  costPerUnit    Float?
+  supplierId     String?
+  notes          String?
+  createdById    String?
+  createdAt      DateTime     @default(now())
+
+  item     Item      @relation(fields: [itemId], references: [id])
+  supplier Supplier? @relation(fields: [supplierId], references: [id])
+
+  @@map("inventory_movements")
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  entity    String
+  entityId  String
+  action    String
+  actorId   String?
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id])
+
+  @@index([entity, entityId])
+  @@index([actorId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
